@@ -1,0 +1,170 @@
+# Contoh permintaan untuk ekstensi REST Client di VS Code.
+# Klik "Send Request" di atas setiap permintaan.
+# Jalankan dulu "npm run db:setup" dan "npm run dev".
+
+@base = http://localhost:3000/api
+
+### Cek server
+GET {{base}}/health
+
+### ====================== AKUN ======================
+
+### Masuk sebagai siswa demo (jalankan ini dulu agar {{tokenSiswa}} terisi)
+# @name masukSiswa
+POST {{base}}/auth/masuk
+Content-Type: application/json
+
+{
+  "email": "siswa1@algotrace.id",
+  "kataSandi": "siswa12345"
+}
+
+### Masuk sebagai guru demo (jalankan ini dulu agar {{tokenGuru}} terisi)
+# @name masukGuru
+POST {{base}}/auth/masuk
+Content-Type: application/json
+
+{
+  "email": "guru@algotrace.id",
+  "kataSandi": "guru12345"
+}
+
+###
+@tokenSiswa = {{masukSiswa.response.body.$.data.token}}
+@tokenGuru = {{masukGuru.response.body.$.data.token}}
+
+### Daftar akun siswa baru (ganti email jika sudah terpakai)
+POST {{base}}/auth/daftar
+Content-Type: application/json
+
+{
+  "nama": "Dimas Saputra",
+  "email": "dimas@contoh.id",
+  "kataSandi": "rahasia123",
+  "peran": "siswa",
+  "sekolah": "SMK Negeri Contoh"
+}
+
+### Data akun sendiri
+GET {{base}}/auth/saya
+Authorization: Bearer {{tokenSiswa}}
+
+### ====================== KONTEN ======================
+
+### Semua konten untuk cache offline
+GET {{base}}/konten
+
+### Versi konten
+GET {{base}}/konten/versi
+
+### Daftar algoritma
+GET {{base}}/algoritma
+
+### Materi lengkap bubble sort
+GET {{base}}/algoritma/bubble-sort
+
+### Trace bubble sort dengan data sendiri
+GET {{base}}/algoritma/bubble-sort/trace?data=6,2,9,1,5
+
+### Trace binary search (data tidak terurut akan diurutkan otomatis)
+GET {{base}}/algoritma/binary-search/trace?data=40,4,9,13,18,25&target=13
+
+### Trace dengan contoh bawaan materi
+GET {{base}}/algoritma/selection-sort/trace
+
+### Tebak Langkah: 6 soal, seed tetap agar soalnya sama setiap kali
+GET {{base}}/algoritma/selection-sort/tebak-langkah?data=29,10,14,37,13&jumlah=6&seed=42
+
+### Kuis latihan linear search
+GET {{base}}/algoritma/linear-search/kuis
+
+### Daftar lencana
+GET {{base}}/lencana
+
+### ====================== AKTIVITAS & PROGRES ======================
+
+### Kirim beberapa aktivitas sekaligus (ganti clientId agar tidak dianggap duplikat)
+POST {{base}}/aktivitas
+Authorization: Bearer {{tokenSiswa}}
+Content-Type: application/json
+
+{
+  "aktivitas": [
+    { "clientId": "contoh-materi-0001", "jenis": "materi_selesai", "algoritma": "selection-sort" },
+    { "clientId": "contoh-tebak-0001", "jenis": "tebak_langkah", "algoritma": "selection-sort", "benar": 6, "total": 6, "durasiDetik": 120 },
+    {
+      "clientId": "contoh-kuis-0001",
+      "jenis": "kuis",
+      "algoritma": "selection-sort",
+      "jawaban": [
+        { "soalId": "ss-1", "pilihan": 1 },
+        { "soalId": "ss-2", "pilihan": 1 },
+        { "soalId": "ss-3", "pilihan": 0 },
+        { "soalId": "ss-4", "pilihan": 0 },
+        { "soalId": "ss-5", "pilihan": 0 }
+      ]
+    }
+  ]
+}
+
+### Progres, poin, level, dan lencana
+GET {{base}}/progres
+Authorization: Bearer {{tokenSiswa}}
+
+### Riwayat aktivitas
+GET {{base}}/aktivitas?batas=10
+Authorization: Bearer {{tokenSiswa}}
+
+### ====================== KELAS ======================
+
+### Kelas saya (siswa)
+GET {{base}}/kelas
+Authorization: Bearer {{tokenSiswa}}
+
+### Kelas saya (guru)
+GET {{base}}/kelas
+Authorization: Bearer {{tokenGuru}}
+
+### Guru membuat kelas baru
+POST {{base}}/kelas
+Authorization: Bearer {{tokenGuru}}
+Content-Type: application/json
+
+{ "nama": "X-2 Informatika" }
+
+### Siswa bergabung dengan kode (siswa1 sudah ada di DEMO10, jadi akan dijawab 409)
+POST {{base}}/kelas/gabung
+Authorization: Bearer {{tokenSiswa}}
+Content-Type: application/json
+
+{ "kode": "DEMO10" }
+
+### Detail kelas
+GET {{base}}/kelas/1
+Authorization: Bearer {{tokenGuru}}
+
+### Papan peringkat minggu ini
+GET {{base}}/kelas/1/peringkat?periode=minggu
+Authorization: Bearer {{tokenSiswa}}
+
+### Progres seluruh siswa (guru)
+GET {{base}}/kelas/1/progres
+Authorization: Bearer {{tokenGuru}}
+
+### ====================== EVALUASI ======================
+
+### Soal tes (tanpa kunci)
+GET {{base}}/evaluasi/tes
+Authorization: Bearer {{tokenSiswa}}
+
+### Pernyataan SUS
+GET {{base}}/evaluasi/sus
+Authorization: Bearer {{tokenSiswa}}
+
+### Hasil evaluasi sendiri
+GET {{base}}/evaluasi/saya
+Authorization: Bearer {{tokenSiswa}}
+
+### Rekap evaluasi kelas (guru)
+GET {{base}}/evaluasi/ringkasan?kelasId=1
+Authorization: Bearer {{tokenGuru}}
