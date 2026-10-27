@@ -2,7 +2,7 @@
   "name": "algotrace-backend",
   "version": "1.0.0",
   "private": true,
-  "description": "Backend REST API AlgoTrace: aplikasi belajar algoritma dengan tracing interaktif untuk siswa kelas X (IK300 Mobile Programming).",
+  "description": "Backend REST API AlgoTrace: konten, mesin tracing, dan cadangan progres untuk aplikasi belajar algoritma (IK300 Mobile Programming).",
   "type": "module",
   "main": "src/server.js",
   "engines": {

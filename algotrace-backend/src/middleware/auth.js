@@ -6,7 +6,7 @@ import { AppError } from '../utils/AppError.js';
 import { ambilPengguna } from '../services/pengguna.js';
 
 export function buatToken(pengguna) {
-  return jwt.sign({ peran: pengguna.peran }, config.jwtSecret, {
+  return jwt.sign({}, config.jwtSecret, {
     subject: String(pengguna.id),
     expiresIn: config.jwtExpiresIn,
   });
@@ -28,14 +28,4 @@ export function wajibLogin(req, res, next) {
   if (!pengguna) throw new AppError(401, 'TOKEN_TIDAK_VALID', 'Akun tidak ditemukan. Silakan masuk lagi.');
   req.pengguna = pengguna;
   next();
-}
-
-/** Membatasi akses berdasarkan peran, mis. wajibPeran('guru'). Dipasang setelah wajibLogin. */
-export function wajibPeran(...daftarPeran) {
-  return (req, res, next) => {
-    if (!daftarPeran.includes(req.pengguna.peran)) {
-      throw new AppError(403, 'AKSES_DITOLAK', `Fitur ini hanya untuk ${daftarPeran.join(' atau ')}.`);
-    }
-    next();
-  };
 }

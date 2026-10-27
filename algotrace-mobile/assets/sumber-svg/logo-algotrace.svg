@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 72" width="300" height="72" role="img" aria-label="AlgoTrace">
+<g transform="translate(0 4) scale(0.6667)">
+  <rect width="96" height="96" rx="24" fill="#3F51B5"/>
+  <g transform="rotate(-8 34 39)"><rect x="18" y="20" width="31" height="38" rx="7" fill="#FFB300"/><rect x="27" y="36" width="13" height="4" rx="2" fill="#1F2433" opacity=".85"/></g>
+  <g transform="rotate(8 62 43)"><rect x="47" y="24" width="31" height="38" rx="7" fill="#FFFFFF"/><rect x="56" y="40" width="13" height="4" rx="2" fill="#3F51B5"/></g>
+  <path d="M25 73 H67" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <path d="M62 67.5 L69.5 73 L62 78.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M71 83 H29" stroke="#FFB300" stroke-width="4" stroke-linecap="round"/>
+  <path d="M34 77.5 L26.5 83 L34 88.5" fill="none" stroke="#FFB300" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="76" y="40" font-family="Poppins, sans-serif" font-weight="700" font-size="32" fill="#1F2433">Algo<tspan fill="#3F51B5">Trace</tspan></text>
+<text x="77" y="60" font-family="Inter, sans-serif" font-weight="600" font-size="11" letter-spacing="1.5" fill="#3F51B5">INFORMATIKA SMA/SMK</text>
+</svg>

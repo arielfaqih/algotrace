@@ -1,14 +1,13 @@
-// Pengujian pencatatan aktivitas, poin, penguasaan, dan lencana.
+// Pengujian API aktivitas dan progres.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mulaiServer, idBaru } from './helpers.js';
-import { POIN } from '../src/config/gamifikasi.js';
+import { cariAlgoritma } from '../src/shared/konten/index.js';
 
 let s;
-let kuisLinear;
+const kuisLinear = cariAlgoritma('linear-search').kuis;
 before(async () => {
   s = await mulaiServer();
-  kuisLinear = (await s.api('GET', '/algoritma/linear-search/kuis')).body.data;
 });
 after(() => s.tutup());
 
@@ -19,16 +18,17 @@ const hariLalu = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOStri
 const jawabKuis = (benar) =>
   kuisLinear.map((q, i) => ({ soalId: q.id, pilihan: i < benar ? q.kunci : (q.kunci + 1) % q.pilihan.length }));
 
-test('poin materi hanya diberikan sekali per algoritma', async () => {
+test('aktivitas pertama memberi poin dan lencana', async () => {
   const { token } = await s.akunBaru();
-  const a = await kirim(token, [{ clientId: idBaru(), jenis: 'materi_selesai', algoritma: 'linear-search' }]);
-  assert.equal(a.status, 200);
-  assert.equal(a.body.data.hasil[0].poin, POIN.materiSelesai);
-  assert.deepEqual(a.body.data.lencanaBaru.map((l) => l.kode), ['langkah-pertama']);
-
-  const b = await kirim(token, [{ clientId: idBaru(), jenis: 'materi_selesai', algoritma: 'linear-search' }]);
-  assert.equal(b.body.data.hasil[0].poin, 0);
-  assert.equal(b.body.data.ringkasan.poin, POIN.materiSelesai);
+  const res = await kirim(token, [
+    { clientId: idBaru(), jenis: 'materi_selesai', algoritma: 'linear-search' },
+    { clientId: idBaru(), jenis: 'tebak_langkah', algoritma: 'linear-search', benar: 5, total: 5, durasiDetik: 80 },
+  ]);
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.data.hasil.map((h) => h.poin), [10, 60]);
+  assert.equal(res.body.data.poinDiperoleh, 70);
+  assert.deepEqual(res.body.data.lencanaBaru.map((l) => l.kode), ['langkah-pertama', 'mata-elang']);
+  assert.equal(res.body.data.ringkasan.poin, 70);
 });
 
 test('aktivitas dengan clientId yang sama hanya dicatat sekali (aman untuk sinkronisasi ulang)', async () => {
@@ -37,62 +37,40 @@ test('aktivitas dengan clientId yang sama hanya dicatat sekali (aman untuk sinkr
   await kirim(token, [aktivitas]);
   const ulang = await kirim(token, [aktivitas, aktivitas]);
   assert.deepEqual(ulang.body.data.hasil.map((h) => h.status), ['duplikat', 'duplikat']);
+  assert.equal(ulang.body.data.poinDiperoleh, 0);
   assert.equal((await s.api('GET', '/aktivitas', { token })).body.data.length, 1);
 });
 
-test('kuis dinilai ulang di server dan poin hanya dari kenaikan skor terbaik', async () => {
+test('kuis dinilai ulang di server; soal yang tidak dijawab dihitung salah', async () => {
   const { token } = await s.akunBaru();
   const pertama = await kirim(token, [{ clientId: idBaru(), jenis: 'kuis', algoritma: 'linear-search', jawaban: jawabKuis(3) }]);
-  assert.deepEqual(
-    { benar: pertama.body.data.hasil[0].benar, skor: pertama.body.data.hasil[0].skor, poin: pertama.body.data.hasil[0].poin },
-    { benar: 3, skor: 60, poin: 3 * POIN.kuisPerBenar },
-  );
+  const h = pertama.body.data.hasil[0];
+  assert.deepEqual([h.benar, h.total, h.skor, h.poin], [3, 5, 60, 30]);
 
-  const kedua = await kirim(token, [{ clientId: idBaru(), jenis: 'kuis', algoritma: 'linear-search', jawaban: jawabKuis(5) }]);
-  assert.equal(kedua.body.data.hasil[0].poin, 2 * POIN.kuisPerBenar);
-  assert.ok(kedua.body.data.lencanaBaru.some((l) => l.kode === 'nilai-sempurna'));
-
-  const ketiga = await kirim(token, [{ clientId: idBaru(), jenis: 'kuis', algoritma: 'linear-search', jawaban: jawabKuis(5) }]);
-  assert.equal(ketiga.body.data.hasil[0].poin, 0);
-
-  // Menjawab sebagian soal saja: soal yang tidak dijawab dihitung salah.
   const sebagian = await kirim(token, [
     { clientId: idBaru(), jenis: 'kuis', algoritma: 'linear-search', jawaban: [{ soalId: kuisLinear[0].id, pilihan: kuisLinear[0].kunci }] },
   ]);
   assert.equal(sebagian.body.data.hasil[0].skor, 20);
+  assert.equal(sebagian.body.data.hasil[0].poin, 0);
 });
 
-test('poin Tebak Langkah dibatasi per algoritma per hari', async () => {
+test('algoritmaDikuasai ditandai pada aktivitas yang membuat algoritma dikuasai', async () => {
   const { token } = await s.akunBaru();
-  const sesi = (waktu) => ({ clientId: idBaru(), jenis: 'tebak_langkah', algoritma: 'bubble-sort', benar: 15, total: 15, dilakukanPada: waktu });
-  const poinSesi = 15 * POIN.tebakPerBenar + POIN.tebakBonusSempurna;
-
-  const res = await kirim(token, [sesi(), sesi(), sesi(), sesi(hariLalu(2))]);
-  assert.deepEqual(
-    res.body.data.hasil.map((h) => h.poin),
-    [poinSesi, POIN.tebakBatasHarian - poinSesi, 0, poinSesi],
-  );
-  assert.ok(res.body.data.lencanaBaru.some((l) => l.kode === 'mata-elang'));
-});
-
-test('algoritma dikuasai setelah kuis dan Tebak Langkah mencapai ambang', async () => {
-  const { token } = await s.akunBaru();
-  // Sesi dengan kurang dari 5 soal tidak dihitung untuk penguasaan.
-  await kirim(token, [
-    { clientId: idBaru(), jenis: 'kuis', algoritma: 'linear-search', jawaban: jawabKuis(4) },
-    { clientId: idBaru(), jenis: 'tebak_langkah', algoritma: 'linear-search', benar: 4, total: 4 },
-  ]);
-  let progres = (await s.api('GET', '/progres', { token })).body.data.algoritma[0];
-  assert.equal(progres.status, 'belajar');
-  assert.equal(progres.tebakLangkah.akurasiTerbaik, 0);
-
+  await kirim(token, [{ clientId: idBaru(), jenis: 'kuis', algoritma: 'linear-search', jawaban: jawabKuis(4) }]);
   const res = await kirim(token, [{ clientId: idBaru(), jenis: 'tebak_langkah', algoritma: 'linear-search', benar: 7, total: 8 }]);
   assert.equal(res.body.data.hasil[0].algoritmaDikuasai, true);
-  progres = res.body.data.ringkasan.algoritma[0];
-  assert.equal(progres.status, 'dikuasai');
-  assert.equal(progres.kuis.skorTerbaik, 80);
-  assert.equal(progres.tebakLangkah.akurasiTerbaik, 88);
-  assert.equal(res.body.data.ringkasan.jumlahDikuasai, 1);
+  assert.equal(res.body.data.ringkasan.algoritma[0].status, 'dikuasai');
+});
+
+test('aktivitas offline yang dikirim belakangan dihitung pada harinya sendiri', async () => {
+  const { token } = await s.akunBaru();
+  await kirim(token, [{ clientId: idBaru(), jenis: 'materi_selesai', algoritma: 'linear-search' }]);
+  const res = await kirim(token, [
+    { clientId: idBaru(), jenis: 'materi_selesai', algoritma: 'binary-search', dilakukanPada: hariLalu(1) },
+    { clientId: idBaru(), jenis: 'materi_selesai', algoritma: 'bubble-sort', dilakukanPada: hariLalu(2) },
+  ]);
+  assert.equal(res.body.data.ringkasan.streak.jumlah, 3);
+  assert.ok(res.body.data.lencanaBaru.some((l) => l.kode === 'rajin-berlatih'));
 });
 
 test('aktivitas untuk algoritma yang tidak dikenal ditolak tanpa menggagalkan yang lain', async () => {
@@ -106,12 +84,10 @@ test('aktivitas untuk algoritma yang tidak dikenal ditolak tanpa menggagalkan ya
 
 test('data aktivitas yang tidak masuk akal ditolak', async () => {
   const { token } = await s.akunBaru();
-  const benarLebihBesar = await kirim(token, [{ clientId: idBaru(), jenis: 'tebak_langkah', algoritma: 'bubble-sort', benar: 9, total: 8 }]);
-  assert.equal(benarLebihBesar.status, 400);
-  const jenisAsing = await kirim(token, [{ clientId: idBaru(), jenis: 'main_game', algoritma: 'bubble-sort' }]);
-  assert.equal(jenisAsing.status, 400);
-  const kosong = await kirim(token, []);
-  assert.equal(kosong.status, 400);
+  assert.equal((await kirim(token, [{ clientId: idBaru(), jenis: 'tebak_langkah', algoritma: 'bubble-sort', benar: 9, total: 8 }])).status, 400);
+  assert.equal((await kirim(token, [{ clientId: idBaru(), jenis: 'main_game', algoritma: 'bubble-sort' }])).status, 400);
+  assert.equal((await kirim(token, [])).status, 400);
+  assert.equal((await s.api('POST', '/aktivitas', { body: { aktivitas: [] } })).status, 401);
 });
 
 test('waktu aktivitas di masa depan disamakan dengan waktu server', async () => {
@@ -122,21 +98,26 @@ test('waktu aktivitas di masa depan disamakan dengan waktu server', async () => 
   assert.ok(Date.parse(riwayat.dilakukanPada) <= Date.now());
 });
 
-test('level naik sesuai jumlah poin', async () => {
+test('riwayat lengkap untuk memulihkan progres di HP lain', async () => {
   const { token } = await s.akunBaru();
-  const awal = (await s.api('GET', '/progres', { token })).body.data;
-  assert.equal(awal.poin, 0);
-  assert.equal(awal.level.level, 1);
-  assert.equal(awal.lencana.filter((l) => l.diperoleh).length, 0);
-
-  const semua = ['linear-search', 'binary-search', 'bubble-sort', 'selection-sort'].flatMap((slug) => [
-    { clientId: idBaru(), jenis: 'materi_selesai', algoritma: slug },
-    { clientId: idBaru(), jenis: 'visualisasi_selesai', algoritma: slug },
-    { clientId: idBaru(), jenis: 'tebak_langkah', algoritma: slug, benar: 10, total: 10 },
+  const ids = [idBaru(), idBaru()];
+  await kirim(token, [
+    { clientId: ids[0], jenis: 'materi_selesai', algoritma: 'bubble-sort', dilakukanPada: hariLalu(1) },
+    { clientId: ids[1], jenis: 'tebak_langkah', algoritma: 'bubble-sort', benar: 3, total: 5, durasiDetik: 60 },
   ]);
-  const res = await kirim(token, semua);
-  const { poin, level } = res.body.data.ringkasan;
-  assert.equal(poin, 4 * (POIN.materiSelesai + POIN.visualisasiSelesai + 10 * POIN.tebakPerBenar + POIN.tebakBonusSempurna));
-  assert.equal(level.level, 2);
-  assert.ok(res.body.data.lencanaBaru.some((l) => l.kode === 'pembaca-tekun'));
+  const res = await s.api('GET', '/aktivitas?batas=1000', { token });
+  assert.deepEqual(res.body.data.map((a) => a.clientId), [ids[1], ids[0]], 'terbaru lebih dulu');
+  assert.deepEqual(
+    { ...res.body.data[0], dilakukanPada: undefined },
+    { clientId: ids[1], jenis: 'tebak_langkah', algoritma: 'bubble-sort', benar: 3, total: 5, skor: 60, durasiDetik: 60, poin: 30, dilakukanPada: undefined },
+  );
+  assert.equal((await s.api('GET', '/aktivitas?batas=5000', { token })).status, 400);
+});
+
+test('GET /progres sama dengan ringkasan setelah aktivitas', async () => {
+  const { token } = await s.akunBaru();
+  const kiriman = await kirim(token, [{ clientId: idBaru(), jenis: 'materi_selesai', algoritma: 'selection-sort' }]);
+  const progres = await s.api('GET', '/progres', { token });
+  assert.deepEqual(progres.body.data.poin, kiriman.body.data.ringkasan.poin);
+  assert.equal(progres.body.data.algoritma.find((a) => a.slug === 'selection-sort').status, 'belajar');
 });

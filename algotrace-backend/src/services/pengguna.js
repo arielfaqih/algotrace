@@ -15,24 +15,17 @@ export function cariPenggunaLewatEmail(email) {
 
 /** Data pengguna yang aman dikirim ke aplikasi (tanpa hash kata sandi). */
 export function formatPengguna(p) {
-  return {
-    id: p.id,
-    nama: p.nama,
-    email: p.email,
-    peran: p.peran,
-    sekolah: p.sekolah ?? null,
-    dibuatPada: p.dibuat_pada,
-  };
+  return { id: p.id, nama: p.nama, email: p.email, dibuatPada: p.dibuat_pada };
 }
 
-export async function daftarkanPengguna({ nama, email, kataSandi, peran, sekolah }) {
+export async function daftarkanPengguna({ nama, email, kataSandi }) {
   if (cariPenggunaLewatEmail(email)) {
     throw new AppError(409, 'EMAIL_TERDAFTAR', 'Email sudah terdaftar. Silakan masuk.');
   }
   const hash = await bcrypt.hash(kataSandi, PUTARAN_HASH);
   const { lastInsertRowid } = db
-    .prepare('INSERT INTO pengguna (nama, email, kata_sandi_hash, peran, sekolah) VALUES (?, ?, ?, ?, ?)')
-    .run(nama, email, hash, peran, sekolah ?? null);
+    .prepare('INSERT INTO pengguna (nama, email, kata_sandi_hash) VALUES (?, ?, ?)')
+    .run(nama, email, hash);
   return ambilPengguna(Number(lastInsertRowid));
 }
 
@@ -44,4 +37,9 @@ export async function verifikasiLogin(email, kataSandi) {
     throw new AppError(401, 'LOGIN_GAGAL', 'Email atau kata sandi salah.');
   }
   return pengguna;
+}
+
+export function ubahNama(id, nama) {
+  db.prepare('UPDATE pengguna SET nama = ? WHERE id = ?').run(nama, id);
+  return ambilPengguna(id);
 }

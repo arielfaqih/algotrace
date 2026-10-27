@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Lencana master linear">
+<defs><linearGradient id="g-master-linear" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3F51B5"/><stop offset="1" stop-color="#24389C"/></linearGradient></defs>
+<path d="M36 82 L56 90 L46 114 L38 104 L28 108 Z" fill="#1A2A7A"/>
+<path d="M84 82 L64 90 L74 114 L82 104 L92 108 Z" fill="#1A2A7A"/>
+<circle cx="60" cy="52" r="40" fill="url(#g-master-linear)"/>
+<circle cx="60" cy="52" r="32" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.5"/>
+<circle cx="56" cy="47" r="13" fill="none" stroke="#FFFFFF" stroke-width="5.5"/><path d="M66 58 L77 69" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round"/><path d="M50 47 H62" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+<path d="M100 14 L102.4 19.6 L108 22 L102.4 24.4 L100 30 L97.6 24.4 L92 22 L97.6 19.6 Z" fill="#FFB300"/><path d="M20 25 L21.5 28.5 L25 30 L21.5 31.5 L20 35 L18.5 31.5 L15 30 L18.5 28.5 Z" fill="#FFB300"/><path d="M104 56 L105.2 58.8 L108 60 L105.2 61.2 L104 64 L102.8 61.2 L100 60 L102.8 58.8 Z" fill="#3F51B5"/>
+</svg>

@@ -1,7 +1,7 @@
 // Penanganan rute yang tidak ada dan semua kesalahan.
 // Format kesalahan selalu: { "error": { "kode": "...", "pesan": "...", "detail": [...] } }
 import { AppError } from '../utils/AppError.js';
-import { TraceError } from '../trace/index.js';
+import { TraceError } from '../shared/trace/index.js';
 
 export function ruteTidakAda(req, res) {
   res.status(404).json({

@@ -16,7 +16,6 @@ test('daftar siswa berhasil dan mengembalikan token', async () => {
   assert.equal(res.status, 201);
   assert.ok(res.body.data.token);
   assert.equal(res.body.data.pengguna.email, 'dewi@contoh.id');
-  assert.equal(res.body.data.pengguna.peran, 'siswa');
   assert.equal(res.body.data.pengguna.kata_sandi_hash, undefined);
 });
 
@@ -36,14 +35,6 @@ test('data pendaftaran yang salah ditolak dengan detail per kolom', async () => 
   assert.deepEqual(kolom.sort(), ['email', 'kataSandi', 'nama']);
 });
 
-test('pendaftaran guru membutuhkan kode guru yang benar', async () => {
-  const body = { nama: 'Pak Guru', email: 'guru@contoh.id', kataSandi: 'rahasia123', peran: 'guru' };
-  assert.equal((await s.api('POST', '/auth/daftar', { body: { ...body, kodeGuru: 'SALAH' } })).status, 403);
-  const res = await s.api('POST', '/auth/daftar', { body: { ...body, kodeGuru: 'GURU-TES' } });
-  assert.equal(res.status, 201);
-  assert.equal(res.body.data.pengguna.peran, 'guru');
-});
-
 test('login berhasil dengan kata sandi benar dan gagal jika salah', async () => {
   await s.api('POST', '/auth/daftar', { body: { nama: 'Gita', email: 'gita@contoh.id', kataSandi: 'rahasia123' } });
   const salah = await s.api('POST', '/auth/masuk', { body: { email: 'gita@contoh.id', kataSandi: 'salah12345' } });
@@ -56,6 +47,10 @@ test('login berhasil dengan kata sandi benar dan gagal jika salah', async () => 
   assert.equal(benar.status, 200);
   const saya = await s.api('GET', '/auth/saya', { token: benar.body.data.token });
   assert.equal(saya.body.data.nama, 'Gita');
+
+  const ubah = await s.api('PATCH', '/auth/saya', { token: benar.body.data.token, body: { nama: '  Gita Ayu ' } });
+  assert.equal(ubah.body.data.nama, 'Gita Ayu');
+  assert.equal((await s.api('PATCH', '/auth/saya', { token: benar.body.data.token, body: { nama: 'G' } })).status, 400);
 });
 
 test('endpoint yang butuh login menolak token kosong atau palsu', async () => {
@@ -77,4 +72,21 @@ test('rute yang tidak ada dan JSON rusak dijawab dengan format kesalahan yang sa
   });
   assert.equal(rusak.status, 400);
   assert.equal((await rusak.json()).error.kode, 'JSON_TIDAK_VALID');
+});
+
+test('konten publik bisa diambil tanpa login', async () => {
+  const konten = await s.api('GET', '/konten');
+  assert.equal(konten.status, 200);
+  assert.equal(konten.body.data.algoritma.length, 4);
+  assert.ok(konten.body.data.algoritma.every((a) => a.kode.python && a.kuis.length === 5 && a.pseudocode.length > 0));
+  assert.equal((await s.api('GET', '/konten/versi')).body.data.versi, konten.body.data.versi);
+
+  const detail = await s.api('GET', '/algoritma/bubble-sort');
+  assert.equal(detail.body.data.kuis, undefined, 'kuis tidak ikut di materi');
+  assert.equal(detail.body.data.jumlahSoalKuis, 5);
+
+  const latihan = await s.api('GET', '/algoritma/selection-sort/tebak-langkah?acak=ya&seed=5');
+  assert.equal(latihan.body.data.soal.length, 5);
+  assert.equal((await s.api('GET', '/algoritma/quick-sort')).status, 404);
+  assert.equal((await s.api('GET', '/algoritma/bubble-sort/trace?data=1,2')).body.error.kode, 'INPUT_TIDAK_VALID');
 });

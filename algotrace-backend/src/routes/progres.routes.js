@@ -1,7 +1,7 @@
-// /api/progres — ringkasan poin, level, progres per algoritma, dan lencana milik pengguna.
+// /api/progres — ringkasan poin, level, streak, progres per algoritma, dan lencana.
 import { Router } from 'express';
 import { wajibLogin } from '../middleware/auth.js';
-import { ringkasanProgres } from '../services/progres.js';
+import { ringkasanProgres } from '../services/aktivitas.js';
 
 const router = Router();
 

@@ -1,10 +1,15 @@
 // Titik masuk: menyiapkan database lalu menyalakan server.
 import os from 'node:os';
 import config from './config/index.js';
-import { siapkanDatabase } from './db/sinkron-konten.js';
+import { siapkanSkema } from './db/index.js';
 import { buatApp } from './app.js';
 
-siapkanDatabase();
+try {
+  siapkanSkema();
+} catch (err) {
+  console.error(`\n${err.message}\n`);
+  process.exit(1);
+}
 const app = buatApp();
 
 /** Alamat IP laptop di jaringan Wi-Fi, untuk diakses dari HP. */

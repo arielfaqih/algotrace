@@ -7,47 +7,41 @@
 ### Cek server
 GET {{base}}/health
 
-### ====================== AKUN ======================
+### ====================== AKUN (opsional) ======================
 
-### Masuk sebagai siswa demo (jalankan ini dulu agar {{tokenSiswa}} terisi)
-# @name masukSiswa
+### Masuk dengan akun demo (jalankan ini dulu agar {{token}} terisi)
+# @name masuk
 POST {{base}}/auth/masuk
 Content-Type: application/json
 
 {
-  "email": "siswa1@algotrace.id",
-  "kataSandi": "siswa12345"
-}
-
-### Masuk sebagai guru demo (jalankan ini dulu agar {{tokenGuru}} terisi)
-# @name masukGuru
-POST {{base}}/auth/masuk
-Content-Type: application/json
-
-{
-  "email": "guru@algotrace.id",
-  "kataSandi": "guru12345"
+  "email": "demo@algotrace.id",
+  "kataSandi": "demo12345"
 }
 
 ###
-@tokenSiswa = {{masukSiswa.response.body.$.data.token}}
-@tokenGuru = {{masukGuru.response.body.$.data.token}}
+@token = {{masuk.response.body.$.data.token}}
 
-### Daftar akun siswa baru (ganti email jika sudah terpakai)
+### Buat akun baru (ganti email jika sudah terpakai)
 POST {{base}}/auth/daftar
 Content-Type: application/json
 
 {
-  "nama": "Dimas Saputra",
+  "nama": "Dimas",
   "email": "dimas@contoh.id",
-  "kataSandi": "rahasia123",
-  "peran": "siswa",
-  "sekolah": "SMK Negeri Contoh"
+  "kataSandi": "rahasia123"
 }
 
 ### Data akun sendiri
 GET {{base}}/auth/saya
-Authorization: Bearer {{tokenSiswa}}
+Authorization: Bearer {{token}}
+
+### Ubah nama
+PATCH {{base}}/auth/saya
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nama": "Raditya Pratama" }
 
 ### ====================== KONTEN ======================
 
@@ -60,7 +54,7 @@ GET {{base}}/konten/versi
 ### Daftar algoritma
 GET {{base}}/algoritma
 
-### Materi lengkap bubble sort
+### Materi lengkap bubble sort, termasuk template program Python dan C++
 GET {{base}}/algoritma/bubble-sort
 
 ### Trace bubble sort dengan data sendiri
@@ -69,13 +63,13 @@ GET {{base}}/algoritma/bubble-sort/trace?data=6,2,9,1,5
 ### Trace binary search (data tidak terurut akan diurutkan otomatis)
 GET {{base}}/algoritma/binary-search/trace?data=40,4,9,13,18,25&target=13
 
-### Trace dengan contoh bawaan materi
-GET {{base}}/algoritma/selection-sort/trace
+### Tebak Langkah dari contoh materi, 5 soal, seed tetap
+GET {{base}}/algoritma/selection-sort/tebak-langkah?seed=42
 
-### Tebak Langkah: 6 soal, seed tetap agar soalnya sama setiap kali
-GET {{base}}/algoritma/selection-sort/tebak-langkah?data=29,10,14,37,13&jumlah=6&seed=42
+### Tebak Langkah dengan data acak dari server
+GET {{base}}/algoritma/binary-search/tebak-langkah?acak=ya
 
-### Kuis latihan linear search
+### Kuis linear search
 GET {{base}}/algoritma/linear-search/kuis
 
 ### Daftar lencana
@@ -85,13 +79,13 @@ GET {{base}}/lencana
 
 ### Kirim beberapa aktivitas sekaligus (ganti clientId agar tidak dianggap duplikat)
 POST {{base}}/aktivitas
-Authorization: Bearer {{tokenSiswa}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
   "aktivitas": [
     { "clientId": "contoh-materi-0001", "jenis": "materi_selesai", "algoritma": "selection-sort" },
-    { "clientId": "contoh-tebak-0001", "jenis": "tebak_langkah", "algoritma": "selection-sort", "benar": 6, "total": 6, "durasiDetik": 120 },
+    { "clientId": "contoh-tebak-0001", "jenis": "tebak_langkah", "algoritma": "selection-sort", "benar": 5, "total": 5, "durasiDetik": 120 },
     {
       "clientId": "contoh-kuis-0001",
       "jenis": "kuis",
@@ -107,64 +101,10 @@ Content-Type: application/json
   ]
 }
 
-### Progres, poin, level, dan lencana
+### Progres: poin, level, streak, progres per algoritma, lencana
 GET {{base}}/progres
-Authorization: Bearer {{tokenSiswa}}
+Authorization: Bearer {{token}}
 
 ### Riwayat aktivitas
 GET {{base}}/aktivitas?batas=10
-Authorization: Bearer {{tokenSiswa}}
-
-### ====================== KELAS ======================
-
-### Kelas saya (siswa)
-GET {{base}}/kelas
-Authorization: Bearer {{tokenSiswa}}
-
-### Kelas saya (guru)
-GET {{base}}/kelas
-Authorization: Bearer {{tokenGuru}}
-
-### Guru membuat kelas baru
-POST {{base}}/kelas
-Authorization: Bearer {{tokenGuru}}
-Content-Type: application/json
-
-{ "nama": "X-2 Informatika" }
-
-### Siswa bergabung dengan kode (siswa1 sudah ada di DEMO10, jadi akan dijawab 409)
-POST {{base}}/kelas/gabung
-Authorization: Bearer {{tokenSiswa}}
-Content-Type: application/json
-
-{ "kode": "DEMO10" }
-
-### Detail kelas
-GET {{base}}/kelas/1
-Authorization: Bearer {{tokenGuru}}
-
-### Papan peringkat minggu ini
-GET {{base}}/kelas/1/peringkat?periode=minggu
-Authorization: Bearer {{tokenSiswa}}
-
-### Progres seluruh siswa (guru)
-GET {{base}}/kelas/1/progres
-Authorization: Bearer {{tokenGuru}}
-
-### ====================== EVALUASI ======================
-
-### Soal tes (tanpa kunci)
-GET {{base}}/evaluasi/tes
-Authorization: Bearer {{tokenSiswa}}
-
-### Pernyataan SUS
-GET {{base}}/evaluasi/sus
-Authorization: Bearer {{tokenSiswa}}
-
-### Hasil evaluasi sendiri
-GET {{base}}/evaluasi/saya
-Authorization: Bearer {{tokenSiswa}}
-
-### Rekap evaluasi kelas (guru)
-GET {{base}}/evaluasi/ringkasan?kelasId=1
-Authorization: Bearer {{tokenGuru}}
+Authorization: Bearer {{token}}

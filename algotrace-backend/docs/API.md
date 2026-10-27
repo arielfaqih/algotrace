@@ -1,10 +1,15 @@
 # Dokumentasi API AlgoTrace
 
-Dokumen ini adalah kontrak antara backend dan aplikasi React Native. Semua alamat diawali `/api`, misalnya `http://192.168.1.10:3000/api/algoritma`.
+Kontrak antara backend dan aplikasi AlgoTrace. Semua alamat diawali `/api`, misalnya `http://192.168.1.10:3000/api/algoritma`.
+
+Backend bersifat **opsional** bagi aplikasi. Aplikasi bisa dipakai penuh tanpa server: konten, mesin tracing, dan perhitungan poin sudah ada di HP. Server dipakai untuk dua hal:
+
+1. **Akun opsional** untuk mencadangkan progres dan memulihkannya di HP lain.
+2. **Pembaruan konten** (materi, kuis, tips) tanpa membangun ulang aplikasi.
 
 ## Aturan umum
 
-**Format respons.** Respons berhasil selalu dibungkus `data`. Respons gagal selalu dibungkus `error`.
+**Format respons.** Respons berhasil selalu dibungkus `data`, respons gagal selalu dibungkus `error`.
 
 ```json
 { "data": { "...": "..." } }
@@ -22,22 +27,22 @@ Dokumen ini adalah kontrak antara backend dan aplikasi React Native. Semua alama
 
 `pesan` sudah dalam Bahasa Indonesia dan aman ditampilkan langsung ke pengguna. `detail` hanya ada pada kesalahan validasi.
 
-**Login.** Endpoint bertanda 🔒 butuh header berikut. Token berlaku 7 hari.
+**Login.** Endpoint bertanda 🔒 butuh header berikut. Token berlaku 30 hari.
 
 ```
 Authorization: Bearer <token>
 ```
 
-**Kode kesalahan yang perlu ditangani aplikasi**
+**Kode kesalahan**
 
 | Status | Kode | Arti |
 | --- | --- | --- |
 | 400 | `VALIDASI_GAGAL`, `INPUT_TIDAK_VALID`, `JSON_TIDAK_VALID` | Data yang dikirim salah |
-| 401 | `BELUM_LOGIN`, `TOKEN_TIDAK_VALID` | Arahkan ke layar masuk |
+| 401 | `BELUM_LOGIN`, `TOKEN_TIDAK_VALID` | Perlu masuk (lagi) |
 | 401 | `LOGIN_GAGAL` | Email atau kata sandi salah |
-| 403 | `AKSES_DITOLAK`, `KODE_GURU_SALAH` | Peran tidak sesuai |
-| 404 | `TIDAK_DITEMUKAN`, `KODE_TIDAK_DITEMUKAN`, `RUTE_TIDAK_ADA` | Data atau alamat tidak ada |
-| 409 | `EMAIL_TERDAFTAR`, `SUDAH_BERGABUNG`, `TES_SUDAH_DIKERJAKAN`, `PRETEST_BELUM_DIKERJAKAN`, `SUS_SUDAH_DIISI` | Bentrok dengan data yang ada |
+| 404 | `TIDAK_DITEMUKAN`, `RUTE_TIDAK_ADA` | Data atau alamat tidak ada |
+| 409 | `EMAIL_TERDAFTAR` | Email sudah dipakai |
+| 413 | `TERLALU_BESAR` | Data yang dikirim terlalu besar |
 | 429 | `TERLALU_BANYAK_PERCOBAAN` | Terlalu sering login/daftar |
 | 500 | `KESALAHAN_SERVER` | Kesalahan di server |
 
@@ -45,34 +50,22 @@ Authorization: Bearer <token>
 
 | Metode | Alamat | Login | Kegunaan |
 | --- | --- | --- | --- |
-| GET | `/health` | | Cek server menyala |
-| POST | `/auth/daftar` | | Daftar akun |
+| GET | `/health` | | Cek server menyala (tombol "Tes koneksi") |
+| POST | `/auth/daftar` | | Buat akun |
 | POST | `/auth/masuk` | | Masuk |
 | GET | `/auth/saya` | 🔒 | Data akun sendiri |
+| PATCH | `/auth/saya` | 🔒 | Ubah nama |
 | GET | `/konten` | | Semua konten untuk cache offline |
 | GET | `/konten/versi` | | Versi konten |
 | GET | `/algoritma` | | Daftar algoritma |
-| GET | `/algoritma/:slug` | | Materi lengkap |
+| GET | `/algoritma/:slug` | | Materi lengkap dan template program |
 | GET | `/algoritma/:slug/trace` | | Langkah visualisasi |
 | GET | `/algoritma/:slug/tebak-langkah` | | Langkah + soal Tebak Langkah |
-| GET | `/algoritma/:slug/kuis` | | Soal kuis latihan |
+| GET | `/algoritma/:slug/kuis` | | Soal kuis |
 | POST | `/aktivitas` | 🔒 | Kirim atau sinkronkan aktivitas belajar |
-| GET | `/aktivitas` | 🔒 | Riwayat aktivitas |
-| GET | `/progres` | 🔒 | Poin, level, progres, lencana |
+| GET | `/aktivitas` | 🔒 | Riwayat aktivitas (untuk memulihkan progres) |
+| GET | `/progres` | 🔒 | Poin, level, streak, progres, lencana |
 | GET | `/lencana` | | Daftar semua lencana |
-| GET | `/kelas` | 🔒 | Kelas saya |
-| POST | `/kelas` | 🔒 guru | Buat kelas |
-| POST | `/kelas/gabung` | 🔒 siswa | Gabung dengan kode |
-| GET | `/kelas/:id` | 🔒 | Detail kelas dan anggota |
-| GET | `/kelas/:id/peringkat` | 🔒 | Papan peringkat |
-| GET | `/kelas/:id/progres` | 🔒 guru | Progres semua siswa |
-| DELETE | `/kelas/:id/anggota/:siswaId` | 🔒 guru | Keluarkan siswa |
-| GET | `/evaluasi/tes` | 🔒 siswa | Soal pretest/posttest |
-| POST | `/evaluasi/tes/:jenis` | 🔒 siswa | Kirim pretest atau posttest |
-| GET | `/evaluasi/sus` | 🔒 | Pernyataan kuesioner SUS |
-| POST | `/evaluasi/sus` | 🔒 | Kirim kuesioner SUS |
-| GET | `/evaluasi/saya` | 🔒 | Hasil evaluasi sendiri |
-| GET | `/evaluasi/ringkasan` | 🔒 guru | Rekap untuk laporan pengujian |
 
 Nilai `slug`: `linear-search`, `binary-search`, `bubble-sort`, `selection-sort`.
 
@@ -83,24 +76,16 @@ Nilai `slug`: `linear-search`, `binary-search`, `bubble-sort`, `selection-sort`.
 ### POST /auth/daftar
 
 ```json
-{
-  "nama": "Alya Putri",
-  "email": "alya@contoh.id",
-  "kataSandi": "minimal8karakter",
-  "peran": "siswa",
-  "sekolah": "SMA Negeri 1 Contoh"
-}
+{ "nama": "Raditya", "email": "raditya@contoh.id", "kataSandi": "minimal8karakter" }
 ```
 
-`peran` boleh `siswa` (bawaan) atau `guru`. Jika `KODE_DAFTAR_GURU` diisi di `.env`, akun guru wajib mengirim `"kodeGuru"` yang sama. `sekolah` boleh dikosongkan.
-
-Respons `201`:
+Aplikasi mengisi `nama` dengan nama panggilan yang diketik di layar sambutan. Respons `201`:
 
 ```json
 {
   "data": {
     "token": "eyJhbGciOi...",
-    "pengguna": { "id": 5, "nama": "Alya Putri", "email": "alya@contoh.id", "peran": "siswa", "sekolah": "SMA Negeri 1 Contoh", "dibuatPada": "2026-10-20T08:00:00.000Z" }
+    "pengguna": { "id": 5, "nama": "Raditya", "email": "raditya@contoh.id", "dibuatPada": "2026-10-20T08:00:00.000Z" }
   }
 }
 ```
@@ -109,9 +94,9 @@ Respons `201`:
 
 Body `{ "email": "...", "kataSandi": "..." }`. Respons sama dengan daftar.
 
-### GET /auth/saya 🔒
+### GET /auth/saya 🔒 dan PATCH /auth/saya 🔒
 
-Mengembalikan objek `pengguna`. Berguna untuk mengecek token yang tersimpan masih berlaku saat aplikasi dibuka.
+`GET` mengembalikan objek `pengguna`. `PATCH` dengan body `{ "nama": "Nama Baru" }` mengubah nama (2–40 karakter).
 
 ---
 
@@ -119,20 +104,26 @@ Mengembalikan objek `pengguna`. Berguna untuk mengecek token yang tersimpan masi
 
 ### GET /konten
 
-Satu permintaan berisi semua yang dibutuhkan aplikasi untuk berjalan offline: materi, pseudocode, contoh data, kuis, lencana, dan batas input.
+Satu permintaan berisi semua konten. Aplikasi menyimpannya di HP dan hanya mengunduh ulang jika `versi` berubah.
 
 ```json
 {
   "data": {
-    "versi": "375a3add1182",
+    "versi": "bb9afdaaddb9",
     "batasInput": { "minData": 3, "maksData": 10, "minNilai": -99, "maksNilai": 999, "maksSoal": 15 },
-    "algoritma": [ { "slug": "linear-search", "nama": "Linear Search", "materi": [ ... ], "pseudocode": [ ... ], "contoh": { ... }, "kuis": [ ... ] } ],
-    "lencana": [ ... ]
+    "algoritma": [ { "slug": "linear-search", "...": "lihat GET /algoritma/:slug", "kuis": [ "..." ] } ],
+    "lencana": [ { "kode": "langkah-pertama", "nama": "Langkah Pertama", "deskripsi": "...", "ikon": "shoe-print" } ],
+    "tips": [ "Tulis nilai tiap variabel di secarik kertas..." ],
+    "kutipan": [ "Tracing variabel langkah demi langkah adalah kunci memahami algoritma." ]
   }
 }
 ```
 
-Saran alur: simpan respons ini di AsyncStorage. Saat aplikasi dibuka dan ada internet, panggil `GET /konten/versi`. Unduh ulang `/konten` hanya jika versinya berbeda.
+`ikon` adalah nama ikon MaterialCommunityIcons (@expo/vector-icons).
+
+### GET /konten/versi
+
+`{ "data": { "versi": "bb9afdaaddb9" } }`. Versi berubah otomatis setiap ada perubahan di folder `src/shared/konten`.
 
 ### GET /algoritma/:slug
 
@@ -143,16 +134,25 @@ Saran alur: simpan respons ini di AsyncStorage. Saat aplikasi dibuka dan ada int
     "nama": "Bubble Sort",
     "kategori": "pengurutan",
     "urutan": 3,
+    "deskripsiSingkat": "Bandingkan dan tukar tetangga",
     "ringkasan": "Mengurutkan data dengan membandingkan pasangan yang bersebelahan ...",
+    "ikon": "swap-horizontal",
+    "estimasiMenit": 5,
     "kompleksitas": { "terbaik": "O(n²)", "rataRata": "O(n²)", "terburuk": "O(n²)" },
+    "contoh": { "data": [5, 1, 4, 2, 8] },
+    "idenya": "Bandingkan dua elemen bersebelahan. Kalau kiri lebih besar, tukar. ...",
+    "prinsip": "Tukar Tetangga",
+    "tahukahKamu": "Dinamakan \"bubble\" karena ...",
+    "tipsKuis": "Perhatikan pergeseran nilai terbesar ...",
+    "kode": { "python": "def bubble_sort(data):\n    ...", "cpp": "#include <iostream>\n..." },
     "materi": [{ "judul": "Pengertian", "isi": "..." }, { "judul": "Cara kerja", "isi": "1. ...\n2. ..." }],
     "pseudocode": ["untuk i dari 0 sampai n − 2:", "    untuk j dari 0 sampai n − 2 − i:", "..."],
-    "contoh": { "data": [5, 1, 4, 2, 8] }
+    "jumlahSoalKuis": 5
   }
 }
 ```
 
-`isi` materi berupa teks biasa; baris baru ditandai `\n`. Indentasi pseudocode memakai spasi, jadi tampilkan dengan font monospace.
+`kode.python` dan `kode.cpp` adalah template program yang bisa langsung dijalankan (sudah diuji dengan Python 3 dan `g++ -std=c++17`). `isi` materi berupa teks biasa dengan baris baru `\n`.
 
 ### GET /algoritma/:slug/trace
 
@@ -175,13 +175,17 @@ Contoh: `GET /api/algoritma/bubble-sort/trace?data=6,2,9,1`
     "jumlahLangkah": 20,
     "langkah": [
       {
-        "nomor": 4,
-        "aksi": "tukar",
-        "baris": 4,
-        "data": [2, 6, 9, 1],
-        "sorot": { "aktif": [], "tukar": [0, 1], "terurut": [], "dilewati": [], "minimum": null, "tengah": null, "rentang": null, "ditemukan": null },
+        "nomor": 3,
+        "aksi": "bandingkan",
+        "fase": "Putaran 1 • Perbandingan",
+        "judul": "Logika Komparasi",
+        "baris": 3,
+        "data": [6, 2, 9, 1],
+        "sorot": { "aktif": [0, 1], "tukar": [], "terurut": [], "dilewati": [], "minimum": null, "tengah": null, "rentang": null, "ditemukan": null },
+        "penanda": [{ "indeks": 0, "teks": "j=0" }, { "indeks": 1, "teks": "j+1=1" }],
         "variabel": { "i": 0, "j": 0 },
-        "keterangan": "6 > 2, jadi keduanya ditukar. Data menjadi [2, 6, 9, 1]."
+        "kondisi": { "teks": "6 > 2", "hasil": true },
+        "keterangan": "Bandingkan data[0] = 6 dengan data[1] = 2."
       }
     ],
     "hasil": { "data": [1, 2, 6, 9], "jumlahPerbandingan": 6, "jumlahPenukaran": 4 }
@@ -189,28 +193,32 @@ Contoh: `GET /api/algoritma/bubble-sort/trace?data=6,2,9,1`
 }
 ```
 
-Setiap elemen `langkah` adalah satu "frame" animasi:
+Setiap elemen `langkah` adalah satu "frame" visualisasi:
 
-- `data`: isi array pada langkah itu. Gambar kartu sesuai isi ini.
-- `baris`: nomor baris pseudocode yang sedang berjalan, mulai dari 1 (`null` jika tidak ada). Sorot baris ini.
-- `variabel`: nilai variabel seperti `i`, `j`, `min`, `low`, `high`, `mid`, untuk panel variabel.
-- `keterangan`: kalimat penjelasan di bawah animasi.
-- `sorot`: indeks yang perlu diwarnai. Kuncinya selalu lengkap meskipun kosong.
+| Kolom | Isi |
+| --- | --- |
+| `fase` | Label tahap, misalnya "Putaran 1 • Perbandingan" atau "Iterasi 2" |
+| `judul` | Judul singkat langkah, misalnya "Logika Komparasi" |
+| `baris` | Nomor baris pseudocode yang sedang berjalan (mulai 1), atau `null` |
+| `data` | Isi array pada langkah itu |
+| `sorot` | Indeks yang perlu diwarnai (lihat tabel di bawah) |
+| `penanda` | Label di bawah kartu, misalnya `j=0`, `low, mid` |
+| `variabel` | Nilai variabel, misalnya `i`, `j`, `min`, `low`, `high`, `mid` |
+| `kondisi` | Kondisi yang diperiksa: `teks` dan `hasil` (`true`, `false`, atau `null` jika bukan ya/tidak) |
+| `keterangan` | Kalimat penjelasan |
 
-| Kunci `sorot` | Isi | Saran warna |
+| Kunci `sorot` | Isi | Warna di aplikasi |
 | --- | --- | --- |
 | `aktif` | indeks yang sedang dibandingkan | kuning |
-| `tukar` | dua indeks yang baru ditukar | merah |
-| `terurut` | indeks yang sudah di posisi akhir | hijau |
-| `dilewati` | indeks yang sudah tidak mungkin berisi target | abu-abu |
-| `minimum` | indeks minimum sementara (selection sort) | ungu |
+| `tukar` | dua indeks yang baru ditukar | kuning |
+| `terurut` | indeks yang sudah di posisi akhir | hijau + "FIX" |
+| `dilewati` | indeks yang sudah tidak mungkin berisi target | pudar |
+| `minimum` | indeks minimum sementara (selection sort) | bergaris biru |
 | `tengah` | indeks mid (binary search) | biru |
-| `rentang` | `[low, high]` rentang pencarian (binary search) | garis bawah |
-| `ditemukan` | indeks tempat target ditemukan | hijau tebal |
+| `rentang` | `[low, high]` rentang pencarian (binary search) | garis bawah biru |
+| `ditemukan` | indeks tempat target ditemukan | hijau |
 
-Nilai `aksi` yang mungkin: `mulai`, `bandingkan`, `ditemukan`, `lanjut`, `tidak_ditemukan`, `tengah`, `geser_kanan`, `geser_kiri`, `putaran`, `tukar`, `tetap`, `putaran_selesai`, `minimum_baru`, `tetap_posisi`, `selesai`.
-
-Binary search otomatis mengurutkan data yang belum terurut dan mengisi `catatan` dengan penjelasannya. Tampilkan `catatan` jika tidak `null`.
+Binary search otomatis mengurutkan data yang belum terurut dan mengisi `catatan` dengan penjelasannya.
 
 ### GET /algoritma/:slug/tebak-langkah
 
@@ -218,8 +226,9 @@ Query sama dengan `/trace`, ditambah:
 
 | Nama | Bawaan | Keterangan |
 | --- | --- | --- |
-| `jumlah` | 8 | Jumlah soal maksimal, 1–15 |
-| `seed` | acak | Angka yang sama + data yang sama = soal yang sama |
+| `jumlah` | 5 | Jumlah soal maksimal, 1–15 |
+| `seed` | acak | Angka yang sama menghasilkan soal yang sama |
+| `acak` | `tidak` | `ya` = data dibuat acak oleh server (seperti mode latihan di aplikasi) |
 
 Respons berisi semua isi `/trace`, ditambah `seed` dan `soal`:
 
@@ -228,74 +237,73 @@ Respons berisi semua isi `/trace`, ditambah `seed` dan `soal`:
   "soal": [
     {
       "id": "s1",
-      "jenis": "pindah_minimum",
-      "tampilkanLangkah": 3,
-      "ungkapLangkah": 4,
-      "pertanyaan": "Minimum sementara saat ini data[0] = 29. Lalu data[1] = 10 diperiksa. Apakah minimum sementara pindah ke indeks 1?",
-      "pilihan": ["Ya", "Tidak"],
-      "jawaban": 0,
-      "penjelasan": "10 < 29, jadi indeks 1 menjadi minimum sementara yang baru."
+      "jenis": "tukar",
+      "tampilkanLangkah": 2,
+      "ungkapLangkah": 3,
+      "judul": "Apa yang terjadi selanjutnya?",
+      "pertanyaan": "Putaran ke-1: data[0] = 16 dibandingkan dengan data[1] = 7.",
+      "opsi": [
+        { "judul": "Tidak ditukar, lanjut ke 7 dan 27", "deskripsi": "Posisi kedua nilai tetap" },
+        { "judul": "Tukar 16 dan 7", "deskripsi": "Posisi kedua nilai dibalik" },
+        { "judul": "Urutkan semua sekaligus", "deskripsi": "Langsung memindahkan seluruh nilai ke posisi akhir" }
+      ],
+      "pilihan": ["Tidak ditukar, lanjut ke 7 dan 27", "Tukar 16 dan 7", "Urutkan semua sekaligus"],
+      "jawaban": 1,
+      "penjelasan": "16 > 7, jadi keduanya ditukar agar nilai yang lebih besar terus bergeser ke kanan.",
+      "petunjuk": "Pada pengurutan menaik, jika nilai kiri lebih besar daripada nilai kanan ...",
+      "kondisi": { "ekspresi": "data[0] > data[1]", "nilai": "16 > 7", "hasil": true, "syarat": "Syarat tukar (data[j] > data[j + 1])" },
+      "tabel": [{ "label": "temp", "nilai": 16 }, { "label": "data[0] baru", "nilai": 7 }, { "label": "data[1] baru", "nilai": 16 }]
     }
   ]
 }
 ```
 
-`tampilkanLangkah` dan `ungkapLangkah` adalah **indeks array** `langkah` (mulai 0), bukan `nomor`.
-
-Alur yang disarankan di aplikasi:
-
-1. Putar langkah satu per satu.
-2. Saat tiba di indeks `tampilkanLangkah` sebuah soal, hentikan animasi dan tampilkan pertanyaan.
-3. Setelah siswa memilih, bandingkan dengan `jawaban`, tampilkan benar/salah dan `penjelasan`.
-4. Lanjutkan animasi. Langkah di indeks `ungkapLangkah` memperlihatkan hasilnya.
-5. Setelah selesai, kirim aktivitas `tebak_langkah` dengan jumlah benar dan total soal.
+- `tampilkanLangkah` dan `ungkapLangkah` adalah **indeks array** `langkah` (mulai 0). Soal ditampilkan bersama keadaan data di `tampilkanLangkah`; langkah `ungkapLangkah` memperlihatkan hasilnya.
+- `opsi` berisi judul dan deskripsi untuk kartu jawaban. `pilihan` hanya berisi judulnya.
+- `petunjuk` untuk tombol "Petunjuk". `kondisi` untuk kotak "Logika Penelusuran" saat jawaban salah. `tabel` untuk ringkasan nilai setelah menjawab (bisa `null`).
 
 ### GET /algoritma/:slug/kuis
 
 ```json
 {
   "data": [
-    { "id": "bb-2", "pertanyaan": "Data [6, 2, 9, 1]. ...", "pilihan": ["[2, 6, 1, 9]", "[1, 2, 6, 9]", "[2, 6, 9, 1]", "[2, 1, 6, 9]"], "kunci": 0, "pembahasan": "..." }
+    { "id": "bb-2", "pertanyaan": "Data [6, 2, 9, 1]. ...", "pilihan": ["[2, 6, 1, 9]", "..."], "kunci": 0, "pembahasan": "..." }
   ]
 }
 ```
 
-Kuis latihan sengaja dikirim beserta `kunci` dan `pembahasan` supaya bisa dikerjakan offline dan langsung memberi umpan balik. Server tetap menilai ulang jawabannya saat aktivitas `kuis` dikirim, jadi poin tidak bisa dicurangi.
+Kuis latihan sengaja dikirim beserta `kunci` dan `pembahasan` agar bisa dikerjakan offline dengan umpan balik langsung. Server tetap menilai ulang jawabannya saat aktivitas `kuis` dikirim.
 
 ---
 
-## Aktivitas, poin, dan progres
+## Aktivitas dan progres
+
+Poin, level, streak, lencana, dan status per algoritma **tidak disimpan**, melainkan dihitung ulang dari riwayat aktivitas dengan modul `src/shared/gamifikasi`. Aplikasi memakai modul yang sama, sehingga angka di HP dan di server selalu cocok.
 
 ### POST /aktivitas 🔒
 
-Satu endpoint untuk dua keperluan: mengirim aktivitas langsung saat online, dan menyinkronkan aktivitas yang tersimpan saat offline. Kirim 1–50 aktivitas sekaligus.
+Untuk mengirim aktivitas langsung maupun menyinkronkan aktivitas yang terkumpul saat offline. Kirim 1–50 aktivitas sekaligus.
 
 ```json
 {
   "aktivitas": [
-    { "clientId": "c0a8...", "jenis": "materi_selesai", "algoritma": "bubble-sort" },
+    { "clientId": "c0a8...", "jenis": "materi_selesai", "algoritma": "bubble-sort", "dilakukanPada": "2026-10-20T08:00:00.000Z" },
     { "clientId": "c0a9...", "jenis": "visualisasi_selesai", "algoritma": "bubble-sort" },
-    { "clientId": "c0aa...", "jenis": "tebak_langkah", "algoritma": "bubble-sort", "benar": 7, "total": 8, "durasiDetik": 95 },
-    {
-      "clientId": "c0ab...",
-      "jenis": "kuis",
-      "algoritma": "bubble-sort",
-      "jawaban": [{ "soalId": "bb-1", "pilihan": 1 }, { "soalId": "bb-2", "pilihan": 0 }],
-      "dilakukanPada": "2026-10-20T08:15:00+07:00"
-    }
+    { "clientId": "c0aa...", "jenis": "tebak_langkah", "algoritma": "bubble-sort", "benar": 4, "total": 5, "durasiDetik": 95 },
+    { "clientId": "c0ab...", "jenis": "kuis", "algoritma": "bubble-sort", "jawaban": [{ "soalId": "bb-1", "pilihan": 1 }] }
   ]
 }
 ```
 
 | Kolom | Wajib | Keterangan |
 | --- | --- | --- |
-| `clientId` | ya | ID unik buatan aplikasi, misalnya `Crypto.randomUUID()` dari `expo-crypto`. Buat saat aktivitas terjadi, bukan saat dikirim. |
+| `clientId` | ya | ID unik buatan aplikasi (UUID), dibuat saat aktivitas terjadi |
 | `jenis` | ya | `materi_selesai`, `visualisasi_selesai`, `tebak_langkah`, atau `kuis` |
 | `algoritma` | ya | slug algoritma |
-| `dilakukanPada` | tidak | Waktu aktivitas di HP (ISO 8601). Penting untuk aktivitas offline. |
-| `durasiDetik` | tidak | Lama aktivitas |
+| `dilakukanPada` | tidak | Waktu aktivitas di HP (ISO 8601). Waktu di masa depan disamakan dengan waktu server. |
+| `durasiDetik` | tidak | Lama aktivitas, maksimal 4 jam |
 | `benar`, `total` | tebak_langkah | `total` 1–15 |
-| `jawaban` | kuis | Pilihan siswa per soal. Soal yang tidak dikirim dihitung salah. |
+| `jawaban` | kuis | Pilihan per soal. Soal yang tidak dikirim dihitung salah. |
 
 Respons:
 
@@ -303,206 +311,88 @@ Respons:
 {
   "data": {
     "hasil": [
-      { "clientId": "c0aa...", "jenis": "tebak_langkah", "algoritma": "bubble-sort", "status": "diterima", "poin": 14, "benar": 7, "total": 8, "skor": 88 }
+      { "clientId": "c0aa...", "jenis": "tebak_langkah", "algoritma": "bubble-sort", "status": "diterima", "benar": 4, "total": 5, "skor": 80, "poin": 40 }
     ],
-    "poinDiperoleh": 14,
-    "lencanaBaru": [{ "kode": "langkah-pertama", "nama": "Langkah Pertama", "deskripsi": "...", "ikon": "footsteps" }],
-    "ringkasan": { "poin": 14, "level": { "...": "..." }, "jumlahDikuasai": 0, "algoritma": [ ... ], "lencana": [ ... ] }
+    "poinDiperoleh": 40,
+    "lencanaBaru": [{ "kode": "langkah-pertama", "nama": "Langkah Pertama", "deskripsi": "...", "ikon": "shoe-print", "diperoleh": true, "diperolehPada": "..." }],
+    "ringkasan": { "...": "sama dengan GET /progres" }
   }
 }
 ```
 
-`status` per aktivitas:
+`status` per aktivitas: `diterima`, `duplikat` (clientId sudah tercatat), atau `ditolak` (ada `alasan`). Ketiganya tidak perlu dikirim ulang. Karena `clientId` mencegah pencatatan ganda, mengirim ulang selalu aman. Aktivitas yang membuat sebuah algoritma dikuasai diberi `algoritmaDikuasai: true`.
 
-- `diterima`: tercatat. Hapus dari antrean offline.
-- `duplikat`: `clientId` ini sudah pernah tercatat. Hapus juga dari antrean.
-- `ditolak`: ada `alasan`, misalnya algoritma tidak dikenal. Hapus dari antrean.
-
-Hanya simpan ulang aktivitas jika permintaannya gagal di jaringan (tidak ada respons sama sekali). Karena `clientId` mencegah pencatatan ganda, mengirim ulang selalu aman.
-
-Tampilkan `lencanaBaru` sebagai notifikasi "Lencana baru!". Jika ada `algoritmaDikuasai: true` di salah satu hasil, tampilkan ucapan selamat.
-
-**Aturan poin** (bisa diubah di `src/config/gamifikasi.js`):
+**Aturan poin (XP)** di `src/shared/gamifikasi/aturan.js`:
 
 | Aktivitas | Poin |
 | --- | --- |
 | Materi selesai | 10, sekali per algoritma |
 | Visualisasi selesai | 10, sekali per algoritma |
-| Tebak Langkah | 2 per jawaban benar, bonus 5 jika semua benar (minimal 5 soal); paling banyak 50 per algoritma per hari |
-| Kuis | 5 per tambahan jawaban benar dibanding skor terbaik sebelumnya |
+| Tebak Langkah | 10 per jawaban benar, bonus 10 jika semua benar (minimal 5 soal); paling banyak 100 per algoritma per hari |
+| Kuis | 10 per tambahan jawaban benar dibanding skor terbaik sebelumnya |
 
-Sebuah algoritma **dikuasai** jika skor kuis terbaik ≥ 80 dan akurasi Tebak Langkah terbaik ≥ 80% dalam satu sesi berisi minimal 5 soal.
+Algoritma **dikuasai** jika skor kuis terbaik ≥ 80 dan akurasi Tebak Langkah terbaik ≥ 80% pada sesi minimal 5 soal. Progres per algoritma terdiri dari 5 tahap (masing-masing 20%): materi, visualisasi, Tebak Langkah, kuis, dikuasai.
 
-Level: 1 Pemula (0), 2 Penjelajah (100), 3 Penelusur (250), 4 Ahli Algoritma (450), 5 Master Trace (700).
+Level: 1 Pemula (0 XP), 2 Penjelajah (100), 3 Penelusur (200), 4 Ahli Algoritma (350), 5 Master Trace (550).
+
+Hari dihitung menurut WIB untuk streak dan batas harian. Minggu dimulai hari Senin untuk target mingguan.
 
 ### GET /aktivitas 🔒
 
-Riwayat aktivitas terbaru. Query `batas` (bawaan 50, maks 200).
-
-### GET /progres 🔒
-
-Isi sama dengan `ringkasan` pada respons `POST /aktivitas`:
+Riwayat aktivitas, terbaru lebih dulu. Query `batas` (bawaan 50, maksimal 1000). Dipakai aplikasi untuk memulihkan progres di HP baru.
 
 ```json
 {
-  "data": {
-    "poin": 165,
-    "level": { "level": 2, "nama": "Penjelajah", "poinMinimal": 100, "poinLevelBerikutnya": 250, "persenMenujuLevelBerikutnya": 43 },
-    "jumlahDikuasai": 2,
-    "algoritma": [
-      {
-        "slug": "bubble-sort",
-        "nama": "Bubble Sort",
-        "kategori": "pengurutan",
-        "status": "belajar",
-        "materiSelesai": true,
-        "visualisasiSelesai": true,
-        "tebakLangkah": { "sesi": 1, "benar": 5, "total": 8, "akurasiTerbaik": 63 },
-        "kuis": { "percobaan": 1, "skorTerbaik": 60 },
-        "dikuasai": false,
-        "dikuasaiPada": null
-      }
-    ],
-    "lencana": [{ "kode": "mata-elang", "nama": "Mata Elang", "deskripsi": "...", "ikon": "eye", "diperoleh": true, "diperolehPada": "2026-10-18T03:12:00.000Z" }]
-  }
+  "data": [
+    { "clientId": "c0aa...", "jenis": "tebak_langkah", "algoritma": "bubble-sort", "benar": 4, "total": 5, "skor": 80, "durasiDetik": 95, "dilakukanPada": "...", "poin": 40 }
+  ]
 }
 ```
 
-`status`: `belum` (belum ada aktivitas), `belajar`, atau `dikuasai`.
-
----
-
-## Kelas
-
-### POST /kelas 🔒 guru
-
-Body `{ "nama": "X-1 Informatika" }`. Respons `201`:
-
-```json
-{ "data": { "id": 1, "nama": "X-1 Informatika", "kode": "K7MPQ2", "guru": { "id": 1, "nama": "Bu Rina" }, "jumlahSiswa": 0, "dibuatPada": "..." } }
-```
-
-Kode kelas 6 karakter tanpa 0, O, 1, dan I supaya tidak salah baca.
-
-### POST /kelas/gabung 🔒 siswa
-
-Body `{ "kode": "k7mpq2" }` (huruf kecil diterima). Respons `201` berisi data kelas.
-
-### GET /kelas 🔒
-
-Guru: kelas buatannya. Siswa: kelas yang diikuti.
-
-### GET /kelas/:id 🔒
-
-Detail kelas dan daftar `anggota`. Email anggota hanya terlihat oleh guru pemilik kelas.
-
-### GET /kelas/:id/peringkat 🔒
-
-Query `periode`: `semua` (bawaan) atau `minggu` (7 hari terakhir).
+### GET /progres 🔒
 
 ```json
 {
   "data": {
-    "kelas": { "id": 1, "nama": "X-1 Informatika" },
-    "periode": "semua",
-    "peringkat": [
-      { "peringkat": 1, "id": 2, "nama": "Alya Putri", "poin": 165, "saya": false },
-      { "peringkat": 2, "id": 3, "nama": "Bima Pratama", "poin": 47, "saya": true }
+    "poin": 120,
+    "level": { "level": 2, "nama": "Penjelajah", "poinMinimal": 100, "poinLevelBerikutnya": 200, "sisaPoin": 80, "persen": 20 },
+    "streak": { "jumlah": 3, "aktifHariIni": true },
+    "targetMingguan": { "selesai": 2, "target": 4 },
+    "akurasi": 80,
+    "latihanSelesai": 2,
+    "jumlahDikuasai": 1,
+    "algoritma": [
+      {
+        "slug": "linear-search",
+        "nama": "Linear Search",
+        "kategori": "pencarian",
+        "status": "dikuasai",
+        "tahapSelesai": 5,
+        "persen": 100,
+        "materiSelesai": true,
+        "visualisasiSelesai": true,
+        "tebakLangkah": { "sesi": 1, "benar": 4, "total": 5, "akurasiTerbaik": 80 },
+        "kuis": { "percobaan": 1, "skorTerbaik": 80, "benarTerbaik": 4, "totalTerbaik": 5, "skorTerakhir": 80 },
+        "dikuasai": true,
+        "dikuasaiPada": "2026-10-25T16:02:27.101Z",
+        "terakhirAktif": "2026-10-25T16:02:27.101Z"
+      }
+    ],
+    "lencana": [{ "kode": "langkah-pertama", "nama": "Langkah Pertama", "deskripsi": "...", "ikon": "shoe-print", "diperoleh": true, "diperolehPada": "..." }],
+    "rekomendasi": { "slug": "binary-search", "nama": "Binary Search", "langkah": "visualisasi", "teks": "Tonton visualisasinya sampai selesai" },
+    "peristiwa": [
+      { "jenis": "lencana", "kode": "rajin-berlatih", "nama": "Rajin Berlatih", "ikon": "fire", "waktu": "..." },
+      { "jenis": "level", "level": 2, "nama": "Penjelajah", "waktu": "..." }
     ]
   }
 }
 ```
 
-Poin yang sama mendapat peringkat yang sama. `saya: true` menandai baris pengguna yang sedang login.
+- `status`: `belum`, `belajar`, atau `dikuasai`.
+- `akurasi`: persen jawaban benar dari semua sesi Tebak Langkah dan kuis (`null` jika belum ada).
+- `rekomendasi`: algoritma pertama yang belum dikuasai dan langkah berikutnya (`materi`, `visualisasi`, `tebak`, `kuis`), atau `null` jika semua dikuasai.
+- `peristiwa`: lencana yang diperoleh dan kenaikan level, terbaru lebih dulu (untuk layar Notifikasi).
 
-### GET /kelas/:id/progres 🔒 guru
+### GET /lencana
 
-Tabel progres semua siswa, untuk layar pemantauan guru:
-
-```json
-{
-  "data": {
-    "kelas": { "id": 1, "nama": "X-1 Informatika" },
-    "algoritma": [{ "slug": "linear-search", "nama": "Linear Search" }],
-    "rekap": [{ "slug": "linear-search", "nama": "Linear Search", "belum": 1, "belajar": 1, "dikuasai": 1 }],
-    "siswa": [{ "id": 2, "nama": "Alya Putri", "poin": 165, "progres": [{ "slug": "linear-search", "status": "dikuasai", "...": "..." }] }]
-  }
-}
-```
-
-### DELETE /kelas/:id/anggota/:siswaId 🔒 guru
-
-Respons `204` tanpa isi.
-
----
-
-## Evaluasi (uji coba ke pengguna)
-
-Bagian ini mendukung target UAS: tes singkat sebelum dan sesudah memakai aplikasi, serta kuesioner kegunaan.
-
-### GET /evaluasi/tes 🔒 siswa
-
-```json
-{
-  "data": {
-    "sudahPretest": false,
-    "sudahPosttest": false,
-    "soal": [{ "id": "t-01", "algoritma": "linear-search", "pertanyaan": "...", "pilihan": ["2", "3", "4", "5"] }]
-  }
-}
-```
-
-Kunci jawaban tidak dikirim. Soal yang sama dipakai untuk pretest dan posttest.
-
-### POST /evaluasi/tes/:jenis 🔒 siswa
-
-`:jenis` adalah `pretest` atau `posttest`. Body `{ "jawaban": [{ "soalId": "t-01", "pilihan": 1 }] }`. Masing-masing hanya bisa dikerjakan sekali, dan posttest butuh pretest.
-
-Setelah pretest, respons hanya berisi skor (pembahasan disembunyikan agar posttest tetap valid):
-
-```json
-{ "data": { "jenis": "pretest", "benar": 4, "total": 10, "skor": 40, "catatan": "Pembahasan soal akan ditampilkan setelah posttest." } }
-```
-
-Setelah posttest, respons berisi N-gain dan pembahasan:
-
-```json
-{
-  "data": {
-    "jenis": "posttest", "benar": 9, "total": 10, "skor": 90, "pretest": 40,
-    "nGain": { "nilai": 0.83, "kategori": "tinggi" },
-    "pembahasan": [{ "soalId": "t-01", "pertanyaan": "...", "pilihanKamu": 1, "kunci": 1, "benar": true, "pembahasan": "..." }]
-  }
-}
-```
-
-### GET /evaluasi/sus 🔒 dan POST /evaluasi/sus 🔒
-
-`GET` mengembalikan 10 pernyataan dan skala 1–5. `POST` menerima `{ "jawaban": [5, 2, 4, 1, 4, 2, 5, 1, 4, 2] }` (urut sesuai nomor pernyataan) dan mengembalikan `{ "skor": 85, "kategori": "Dapat diterima" }`. Hanya bisa diisi sekali.
-
-### GET /evaluasi/saya 🔒
-
-Hasil pretest, posttest, N-gain, dan SUS milik sendiri (`null` jika belum).
-
-### GET /evaluasi/ringkasan 🔒 guru
-
-Query opsional `kelasId`. Tanpa `kelasId`, mencakup semua siswa di semua kelas milik guru.
-
-```json
-{
-  "data": {
-    "jumlahSiswa": 3,
-    "pretest": { "jumlah": 2, "rataRata": 35 },
-    "posttest": { "jumlah": 1, "rataRata": 90 },
-    "nGain": { "jumlah": 1, "rataRata": 0.83, "kategori": "tinggi", "sebaran": { "tinggi": 1, "sedang": 0, "rendah": 0 } },
-    "sus": { "jumlah": 1, "rataRata": 85, "kategori": "Dapat diterima" },
-    "perSoal": [{ "soalId": "t-06", "algoritma": "bubble-sort", "persenBenarPretest": 0, "persenBenarPosttest": 100 }],
-    "siswa": [{ "id": 2, "nama": "Alya Putri", "pretest": 40, "posttest": 90, "nGain": 0.83, "kategoriNGain": "tinggi", "sus": 85 }]
-  }
-}
-```
-
-Rumus yang dipakai:
-
-- **N-gain** (Hake, 1998): `(posttest − pretest) / (100 − pretest)`. Tinggi ≥ 0,7; sedang 0,3–0,7; rendah < 0,3. Rata-rata dihitung dari N-gain tiap siswa.
-- **SUS** (Brooke, 1996): butir ganjil `jawaban − 1`, butir genap `5 − jawaban`, jumlahnya dikali 2,5. Kategori mengikuti rentang Bangor dkk. (2008): ≥ 70 dapat diterima, 50–70 marginal, < 50 tidak dapat diterima.
+Daftar 8 lencana. Syarat perolehannya ada di `SYARAT_LENCANA` pada `src/shared/gamifikasi/hitung.js`.

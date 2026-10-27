@@ -1,11 +1,11 @@
 // Alat bantu pengujian: menyalakan server di port acak dengan database di memori.
 import './setup-env.js';
 import { randomUUID } from 'node:crypto';
-import { siapkanDatabase } from '../src/db/sinkron-konten.js';
+import { siapkanSkema } from '../src/db/index.js';
 import { buatApp } from '../src/app.js';
 
 export async function mulaiServer() {
-  siapkanDatabase();
+  siapkanSkema();
   const server = await new Promise((selesai) => {
     const s = buatApp().listen(0, '127.0.0.1', () => selesai(s));
   });
@@ -26,17 +26,10 @@ export async function mulaiServer() {
 
   let nomor = 0;
   /** Membuat akun baru dan mengembalikan { token, pengguna }. */
-  async function akunBaru(peran = 'siswa', tambahan = {}) {
+  async function akunBaru() {
     nomor += 1;
     const res = await api('POST', '/auth/daftar', {
-      body: {
-        nama: `${peran} ${nomor}`,
-        email: `${peran}${nomor}-${randomUUID().slice(0, 6)}@tes.id`,
-        kataSandi: 'rahasia123',
-        peran,
-        ...(peran === 'guru' ? { kodeGuru: 'GURU-TES' } : {}),
-        ...tambahan,
-      },
+      body: { nama: `Pengguna ${nomor}`, email: `pengguna${nomor}-${randomUUID().slice(0, 6)}@tes.id`, kataSandi: 'rahasia123' },
     });
     if (res.status !== 201) throw new Error(`Gagal membuat akun: ${JSON.stringify(res.body)}`);
     return res.body.data;

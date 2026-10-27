@@ -15,6 +15,8 @@ try {
   process.exit(1);
 }
 
+const VERSI_SKEMA = 2;
+
 if (config.dbPath !== ':memory:') {
   mkdirSync(path.dirname(config.dbPath), { recursive: true });
 }
@@ -25,8 +27,15 @@ if (config.dbPath !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
 
 /** Membuat tabel jika belum ada. Aman dijalankan berulang kali. */
 export function siapkanSkema() {
-  const sql = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
-  db.exec(sql);
+  const versi = db.prepare('PRAGMA user_version').get().user_version;
+  const adaTabel = db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pengguna'`).get();
+  if (adaTabel && versi < VERSI_SKEMA) {
+    throw new Error(
+      'Database masih memakai struktur lama (dengan kelas dan evaluasi). Jalankan `npm run db:reset` untuk membuatnya ulang.',
+    );
+  }
+  db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+  db.exec(`PRAGMA user_version = ${VERSI_SKEMA}`);
 }
 
 let dalamTransaksi = false;
@@ -49,14 +58,4 @@ export function transaksi(fn) {
   } finally {
     dalamTransaksi = false;
   }
-}
-
-/** Mengubah teks JSON dari database menjadi objek. */
-export function bacaJson(teks, cadangan = null) {
-  return teks ? JSON.parse(teks) : cadangan;
-}
-
-/** Waktu sekarang dalam format yang dipakai database. */
-export function sekarang() {
-  return new Date().toISOString();
 }

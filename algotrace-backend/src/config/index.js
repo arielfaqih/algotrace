@@ -23,12 +23,9 @@ const config = {
   host: process.env.HOST ?? '0.0.0.0',
   dbPath: lokasiDatabase(process.env.DB_PATH ?? (env === 'test' ? ':memory:' : 'data/algotrace.db')),
   jwtSecret: process.env.JWT_SECRET ?? 'rahasia-pengembangan-ganti-di-produksi',
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
+  // Token berlaku lama karena akun hanya dipakai untuk mencadangkan progres.
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '30d',
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
-  // Jika diisi, pendaftaran akun guru wajib menyertakan kode ini.
-  kodeDaftarGuru: process.env.KODE_DAFTAR_GURU ?? '',
-  // Selisih zona waktu untuk menentukan "hari" (WIB = UTC+7), dipakai fungsi date() SQLite.
-  zonaWaktuSqlite: '+7 hours',
 };
 
 if (env === 'production' && !process.env.JWT_SECRET) {

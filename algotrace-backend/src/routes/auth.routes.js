@@ -1,12 +1,11 @@
-// /api/auth — daftar, masuk, dan data akun sendiri.
+// /api/auth — akun opsional untuk mencadangkan progres.
 import { Router } from 'express';
 import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import config from '../config/index.js';
 import { validasi } from '../middleware/validasi.js';
 import { wajibLogin, buatToken } from '../middleware/auth.js';
-import { AppError } from '../utils/AppError.js';
-import { daftarkanPengguna, verifikasiLogin, formatPengguna } from '../services/pengguna.js';
+import { daftarkanPengguna, verifikasiLogin, formatPengguna, ubahNama } from '../services/pengguna.js';
 
 const router = Router();
 
@@ -23,15 +22,13 @@ const batasPercobaan = rateLimit({
     }),
 });
 
+const nama = z.string().trim().min(2, { error: 'Nama minimal 2 karakter.' }).max(40);
 const email = z.string().trim().toLowerCase().pipe(z.email({ error: 'Format email tidak valid.' }));
 
 const skemaDaftar = z.object({
-  nama: z.string().trim().min(2, { error: 'Nama minimal 2 karakter.' }).max(80),
+  nama,
   email,
   kataSandi: z.string().min(8, { error: 'Kata sandi minimal 8 karakter.' }).max(72),
-  peran: z.enum(['siswa', 'guru']).default('siswa'),
-  sekolah: z.string().trim().max(120).optional(),
-  kodeGuru: z.string().optional(),
 });
 
 const skemaMasuk = z.object({
@@ -40,11 +37,7 @@ const skemaMasuk = z.object({
 });
 
 router.post('/daftar', batasPercobaan, validasi({ body: skemaDaftar }), async (req, res) => {
-  const { kodeGuru, ...data } = req.valid.body;
-  if (data.peran === 'guru' && config.kodeDaftarGuru && kodeGuru !== config.kodeDaftarGuru) {
-    throw new AppError(403, 'KODE_GURU_SALAH', 'Kode pendaftaran guru tidak sesuai.');
-  }
-  const pengguna = await daftarkanPengguna(data);
+  const pengguna = await daftarkanPengguna(req.valid.body);
   res.status(201).json({ data: { token: buatToken(pengguna), pengguna: formatPengguna(pengguna) } });
 });
 
@@ -55,6 +48,10 @@ router.post('/masuk', batasPercobaan, validasi({ body: skemaMasuk }), async (req
 
 router.get('/saya', wajibLogin, (req, res) => {
   res.json({ data: formatPengguna(req.pengguna) });
+});
+
+router.patch('/saya', wajibLogin, validasi({ body: z.object({ nama }) }), (req, res) => {
+  res.json({ data: formatPengguna(ubahNama(req.pengguna.id, req.valid.body.nama)) });
 });
 
 export default router;

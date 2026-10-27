@@ -1,8 +1,10 @@
 // Pengujian mesin tracing (tanpa server dan database).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buatTrace, buatTebakLangkah, TraceError, DAFTAR_ALGORITMA } from '../src/trace/index.js';
-import { buatRng } from '../src/trace/utils.js';
+import { buatTrace, buatTebakLangkah, buatLatihanAcak, buatDataLatihan, TraceError, DAFTAR_ALGORITMA } from '../src/shared/trace/index.js';
+import { buatRng } from '../src/shared/trace/utils.js';
+
+const SLUG = Object.keys(DAFTAR_ALGORITMA);
 
 /** Data acak yang bisa diulang, untuk menguji banyak kasus sekaligus. */
 function dataAcak(seed, n) {
@@ -41,16 +43,31 @@ test('linear search dan binary search menemukan indeks yang benar', () => {
   }
 });
 
-test('setiap langkah memiliki nomor berurutan, data utuh, dan baris pseudocode yang valid', () => {
-  for (const slug of Object.keys(DAFTAR_ALGORITMA)) {
+test('setiap langkah lengkap: nomor, fase, judul, penanda, dan baris pseudocode yang valid', () => {
+  for (const slug of SLUG) {
     const t = buatTrace(slug, { data: [9, 4, 7, 1, 8, 2], target: 7 });
     t.langkah.forEach((l, i) => {
       assert.equal(l.nomor, i + 1);
       assert.equal(l.data.length, 6);
       assert.ok(l.baris === null || (l.baris >= 1 && l.baris <= t.pseudocode.length), `${slug} baris ${l.baris}`);
-      assert.ok(typeof l.keterangan === 'string' && l.keterangan.length > 0);
+      assert.ok(l.fase && l.judul && l.keterangan, `${slug} langkah ${l.nomor} kurang lengkap`);
+      assert.ok(Array.isArray(l.penanda));
+      for (const p of l.penanda) assert.ok(p.indeks >= 0 && p.indeks < 6 && p.teks);
+      assert.equal(new Set(l.penanda.map((p) => p.indeks)).size, l.penanda.length, 'penanda pada indeks yang sama harus digabung');
+      if (l.kondisi) assert.ok(typeof l.kondisi.teks === 'string' && [true, false, null].includes(l.kondisi.hasil));
     });
   }
+});
+
+test('kondisi pada langkah perbandingan sesuai hasilnya', () => {
+  const bubble = buatTrace('bubble-sort', { data: [5, 2, 8] });
+  const [pertama, kedua] = bubble.langkah.filter((l) => l.aksi === 'bandingkan');
+  assert.deepEqual(pertama.kondisi, { teks: '5 > 2', hasil: true });
+  assert.deepEqual(kedua.kondisi, { teks: '5 > 8', hasil: false });
+  assert.deepEqual(pertama.penanda, [
+    { indeks: 0, teks: 'j=0' },
+    { indeks: 1, teks: 'j+1=1' },
+  ]);
 });
 
 test('binary search mengurutkan data yang belum terurut dan memberi catatan', () => {
@@ -62,15 +79,17 @@ test('binary search mengurutkan data yang belum terurut dan memberi catatan', ()
 
 test('soal Tebak Langkah valid untuk berbagai data dan seed', () => {
   for (let seed = 1; seed <= 100; seed++) {
-    for (const slug of Object.keys(DAFTAR_ALGORITMA)) {
+    for (const slug of SLUG) {
       const data = dataAcak(seed, 3 + (seed % 8));
       const jumlah = 1 + (seed % 15);
       const t = buatTebakLangkah(slug, { data, target: data[0] }, { seed, jumlah });
       assert.ok(t.soal.length >= 1 && t.soal.length <= jumlah, `${slug}: ${t.soal.length} soal`);
       let sebelumnya = -1;
       for (const s of t.soal) {
-        assert.ok(s.jawaban >= 0 && s.jawaban < s.pilihan.length);
+        assert.ok(s.jawaban >= 0 && s.jawaban < s.opsi.length);
+        assert.deepEqual(s.pilihan, s.opsi.map((o) => o.judul));
         assert.equal(new Set(s.pilihan).size, s.pilihan.length, `pilihan ganda: ${s.pilihan}`);
+        assert.ok(s.judul && s.pertanyaan && s.penjelasan && s.petunjuk, `${slug} ${s.jenis} kurang lengkap`);
         assert.ok(s.tampilkanLangkah < s.ungkapLangkah && s.ungkapLangkah < t.langkah.length);
         assert.ok(s.tampilkanLangkah >= sebelumnya, 'soal harus urut sesuai jalannya algoritma');
         sebelumnya = s.tampilkanLangkah;
@@ -83,14 +102,39 @@ test('seed yang sama menghasilkan soal yang sama', () => {
   const a = buatTebakLangkah('bubble-sort', { data: [6, 2, 9, 1, 5] }, { seed: 123 });
   const b = buatTebakLangkah('bubble-sort', { data: [6, 2, 9, 1, 5] }, { seed: 123 });
   assert.deepEqual(a.soal, b.soal);
+  assert.deepEqual(buatLatihanAcak('selection-sort', { seed: 7 }), buatLatihanAcak('selection-sort', { seed: 7 }));
 });
 
 test('jawaban soal Tebak Langkah sesuai dengan langkah yang diungkap', () => {
-  const t = buatTebakLangkah('bubble-sort', { data: [6, 2, 9, 1, 5, 3] }, { seed: 9, jumlah: 15 });
-  for (const s of t.soal) {
-    const ungkap = t.langkah[s.ungkapLangkah];
-    if (s.jenis === 'tukar') assert.equal(s.pilihan[s.jawaban] === 'Ya', ungkap.aksi === 'tukar');
-    if (s.jenis === 'isi_setelah_putaran') assert.equal(s.pilihan[s.jawaban], `[${ungkap.data.join(', ')}]`);
+  for (let seed = 1; seed <= 30; seed++) {
+    const t = buatTebakLangkah('bubble-sort', { data: dataAcak(seed, 7) }, { seed, jumlah: 15 });
+    for (const s of t.soal) {
+      const ungkap = t.langkah[s.ungkapLangkah];
+      const jawaban = s.opsi[s.jawaban].judul;
+      if (s.jenis === 'tukar') {
+        assert.equal(jawaban.startsWith('Tukar'), ungkap.aksi === 'tukar');
+        assert.equal(s.kondisi.hasil, ungkap.aksi === 'tukar');
+        assert.equal(Boolean(s.tabel), ungkap.aksi === 'tukar');
+      }
+      if (s.jenis === 'isi_setelah_putaran') assert.equal(jawaban, `[${ungkap.data.join(', ')}]`);
+    }
+  }
+  const sel = buatTebakLangkah('selection-sort', { data: [29, 10, 14, 37, 13] }, { seed: 1, jumlah: 15 });
+  for (const s of sel.soal.filter((x) => x.jenis === 'pindah_minimum')) {
+    assert.equal(s.opsi[s.jawaban].judul.startsWith('Pindah'), s.kondisi.hasil);
+  }
+});
+
+test('data latihan acak masuk akal dan selalu cukup untuk 5 soal', () => {
+  for (const slug of SLUG) {
+    for (let seed = 1; seed <= 100; seed++) {
+      const rng = buatRng(seed);
+      const { data, target } = buatDataLatihan(slug, rng);
+      assert.equal(new Set(data).size, data.length, 'data latihan tidak boleh berisi nilai kembar');
+      if (slug === 'binary-search') assert.deepEqual(data, [...data].sort((a, b) => a - b));
+      if (DAFTAR_ALGORITMA[slug].butuhTarget) assert.ok(Number.isInteger(target));
+      assert.equal(buatLatihanAcak(slug, { seed, jumlah: 5 }).soal.length, 5);
+    }
   }
 });
 

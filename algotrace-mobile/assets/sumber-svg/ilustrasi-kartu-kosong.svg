@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200" role="img" aria-label="Kartu angka kosong">
+<ellipse cx="160" cy="176" rx="100" ry="10" fill="#EEF2FF"/>
+<circle cx="160" cy="92" r="84" fill="#EEF2FF"/>
+<g transform="rotate(-10 92 100)">
+  <rect x="62" y="62" width="60" height="76" rx="12" fill="#FFFFFF" stroke="#3F51B5" stroke-width="3" stroke-dasharray="7 6"/>
+  <rect x="82" y="98" width="20" height="4" rx="2" fill="#3F51B5" opacity=".6"/>
+</g>
+<g transform="rotate(10 220 100)">
+  <rect x="190" y="62" width="60" height="76" rx="12" fill="#FFF8E1" stroke="#E69A00" stroke-width="3" stroke-dasharray="7 6"/>
+  <rect x="210" y="98" width="20" height="4" rx="2" fill="#E69A00" opacity=".6"/>
+</g>
+<g transform="rotate(0 156 78)">
+  <rect x="126" y="40" width="60" height="76" rx="12" fill="#FFFFFF" stroke="#3F51B5" stroke-width="3" stroke-dasharray="7 6"/>
+  
+</g>
+<text x="156" y="91" text-anchor="middle" font-family="Poppins, sans-serif" font-weight="700" font-size="34" fill="#3F51B5" opacity=".45">?</text>
+<circle cx="44" cy="40" r="5" fill="#FFB300" opacity=".7"/><circle cx="276" cy="52" r="4" fill="#3F51B5" opacity=".45"/><circle cx="262" cy="150" r="6" fill="#FFB300" opacity=".5"/>
+</svg>

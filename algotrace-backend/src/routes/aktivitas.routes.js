@@ -3,8 +3,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validasi } from '../middleware/validasi.js';
 import { wajibLogin } from '../middleware/auth.js';
-import { catatAktivitas, ringkasanProgres, riwayatAktivitas } from '../services/progres.js';
-import { BATAS } from '../trace/index.js';
+import { catatAktivitas, riwayatAktivitas } from '../services/aktivitas.js';
+import { BATAS } from '../shared/trace/index.js';
 
 const router = Router();
 router.use(wajibLogin);
@@ -42,11 +42,11 @@ const skemaKirim = z.object({
 });
 
 router.post('/', validasi({ body: skemaKirim }), (req, res) => {
-  const hasil = catatAktivitas(req.pengguna.id, req.valid.body.aktivitas);
-  res.json({ data: { ...hasil, ringkasan: ringkasanProgres(req.pengguna.id) } });
+  res.json({ data: catatAktivitas(req.pengguna.id, req.valid.body.aktivitas) });
 });
 
-router.get('/', validasi({ query: z.object({ batas: z.coerce.number().int().min(1).max(200).default(50) }) }), (req, res) => {
+// Batas sampai 1000 agar aplikasi bisa memulihkan seluruh riwayat di HP baru.
+router.get('/', validasi({ query: z.object({ batas: z.coerce.number().int().min(1).max(1000).default(50) }) }), (req, res) => {
   res.json({ data: riwayatAktivitas(req.pengguna.id, req.valid.query.batas) });
 });
 
